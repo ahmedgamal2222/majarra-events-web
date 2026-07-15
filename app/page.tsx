@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
 export default function Home() {
-  redirect('/s3-summit-2026');
+  redirect('/majarra-event-2026');
 }
