@@ -1,9 +1,9 @@
-import type { Metadata } from 'next';
+﻿import type { Metadata } from 'next';
 import ArchiveClient from './ArchiveClient';
 
 export const metadata: Metadata = {
-  title: 'أرشيف الأحداث — جميع النسخ',
-  description: 'استعرض جميع نسخ الأحداث السابقة والحالية والقادمة في مكان واحد.',
+  title: 'ارشيف الاحداث - المجرة الحضارية',
+  description: 'جميع نسخ الاحداث',
 };
 
 export default function ArchivePage() {
