@@ -318,7 +318,7 @@ export default function AdminDashboard() {
 
         {/* Sidebar Footer */}
         <div style={{ padding: '1rem', borderTop: '1px solid rgba(108,99,255,0.15)', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
-          <a href="/s3-summit-2026" target="_blank" rel="noopener noreferrer"
+          <a href="/majarra-event-2026" target="_blank" rel="noopener noreferrer"
             style={{ fontSize: '0.85rem', color: '#3b82f6', textDecoration: 'none', padding: '0.5rem', textAlign: 'center', background: 'rgba(59,130,246,0.1)', borderRadius: '0.4rem', border: '1px solid rgba(59,130,246,0.2)', cursor: 'pointer', transition: 'all 0.2s' }}
             onMouseEnter={(e) => (e.currentTarget.style.background = 'rgba(59,130,246,0.2)')}
             onMouseLeave={(e) => (e.currentTarget.style.background = 'rgba(59,130,246,0.1)')}
@@ -343,7 +343,7 @@ export default function AdminDashboard() {
             {TABS.find(t => t.key === activeTab)?.label || 'Dashboard'}
           </h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-            <a href="/s3-summit-2026" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: '#94a3b8', textDecoration: 'none' }}>عرض ↗</a>
+            <a href="/majarra-event-2026" target="_blank" rel="noopener noreferrer" style={{ fontSize: '0.85rem', color: '#94a3b8', textDecoration: 'none' }}>عرض ↗</a>
           </div>
         </header>
 
@@ -420,7 +420,7 @@ function EventTab({ eventId, token, save, saving }: any) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!token) return;
-    fetchEvent('s3-summit-2026').then((r: any) => { setForm(r.data); setLoaded(true); }).catch(() => {});
+    fetchEvent('majarra-event-2026').then((r: any) => { setForm(r.data); setLoaded(true); }).catch(() => {});
   }, [token]);
   if (!loaded) return <p style={{ color: '#94a3b8' }}>جار التحميل...</p>;
   const set = (k: string, v: any) => setForm((f: any) => ({ ...f, [k]: v }));
@@ -541,7 +541,7 @@ function RegistrationsTab({ eventId, token, router }: any) {
   // Load form config - reload every time registrations tab is opened
   const loadCfg = () => {
     if (!token) return;
-    fetchEvent('s3-summit-2026').then((r: any) => {
+    fetchEvent('majarra-event-2026').then((r: any) => {
       if (r.data?.form_config) {
         try { setCfg(JSON.parse(r.data.form_config)); } catch { setCfg(null); }
       }
@@ -1414,7 +1414,7 @@ function FormConfigTab({ eventId, token, save, saving }: any) {
 
   useEffect(() => {
     if (!token) return;
-    fetchEvent('s3-summit-2026').then((r: any) => {
+    fetchEvent('majarra-event-2026').then((r: any) => {
       if (r.data?.form_config) {
         try { setCfg({ ...DEFAULT_CFG, ...JSON.parse(r.data.form_config) }); } catch {}
       }
@@ -1690,7 +1690,7 @@ function SiteConfigTab({ eventId, token, save, saving }: any) {
 
   useEffect(() => {
     if (!token) return;
-    fetchEvent('s3-summit-2026').then((r: any) => {
+    fetchEvent('majarra-event-2026').then((r: any) => {
       if (r.data?.site_config) {
         try { setSc(normalizeSiteConfig(JSON.parse(r.data.site_config))); }
         catch {}
