@@ -9,7 +9,96 @@ import TicketsSection from '../components/TicketsSection';
 import SupportWidget from '../components/SupportWidget';
 import RegistrationSuccessMessage from '../components/RegistrationSuccessMessage';
 
-const API_EVENT_SLUG = process.env.NEXT_PUBLIC_EVENT_SLUG || 'majarra-event-2026';
+const DEFAULT_EVENT_SLUG = ''; // No hardcoded fallback — slug MUST come from URL params
+
+// ─── Sponsors presentation (tier-based card identity) ─────────────────────────
+// المستوى يُعبَّر عنه بلون البطاقة فقط — بدون كتابة اسم المستوى في الصفحة.
+const SPONSOR_TIER_ORDER = ['platinum', 'gold', 'silver', 'bronze'] as const;
+
+function sponsorTierKey(tier?: string | null): string {
+  const t = String(tier || '').toLowerCase();
+  if (t === 'platinum' || t === 'gold' || t === 'silver' || t === 'bronze') return t;
+  if (t === 'community') return 'bronze';
+  return 'silver';
+}
+
+function sponsorTierRank(tier?: string | null): number {
+  const i = (SPONSOR_TIER_ORDER as readonly string[]).indexOf(sponsorTierKey(tier));
+  return i < 0 ? SPONSOR_TIER_ORDER.length : i;
+}
+
+const SPONSOR_CSS = `
+.sponsor-row{ display:flex; flex-wrap:wrap; gap:1.1rem; justify-content:center; align-items:stretch; }
+
+.sponsor-card{ position:relative; overflow:hidden; display:flex; flex-direction:row; align-items:center; justify-content:flex-start; gap:.9rem;
+  width:var(--sp-w,300px); min-height:96px; padding:1rem 1.1rem; border-radius:20px;
+  border:1px solid rgba(255,255,255,.12); background:rgba(255,255,255,.04);
+  transition:transform .28s ease, box-shadow .28s ease, border-color .28s ease; isolation:isolate; }
+.sponsor-card:hover{ transform:translateY(-6px); }
+.sponsor-card::before{ content:''; position:absolute; inset:0; z-index:-2; }
+.sponsor-card::after{ content:''; position:absolute; inset:-40% -60%; z-index:-1;
+  background:linear-gradient(115deg, transparent 35%, rgba(255,255,255,.16) 48%, transparent 62%);
+  transform:translateX(-110%) rotate(4deg); transition:transform .8s ease; pointer-events:none; }
+.sponsor-card:hover::after{ transform:translateX(110%) rotate(4deg); }
+
+.sponsor-logo{ display:flex; align-items:center; justify-content:center; flex:0 0 88px; width:88px; height:64px; padding:.3rem .4rem;
+  border-radius:14px; background:rgba(255,255,255,.92); box-shadow:0 10px 22px -14px rgba(0,0,0,.8), inset 0 0 0 1px rgba(255,255,255,.6); }
+.sponsor-logo img{ max-height:100%; max-width:100%; object-fit:contain; }
+.sponsor-logo-fallback{ font-size:1.7rem; }
+.sponsor-info{ display:flex; flex-direction:column; align-items:flex-start; gap:.28rem; min-width:0; text-align:right; }
+.sponsor-name{ font-weight:800; font-size:.92rem; line-height:1.35; color:var(--heading,#fff); }
+.sponsor-type{ display:inline-flex; align-items:center; gap:.3rem; font-size:.7rem; font-weight:700;
+  padding:.14rem .55rem; border-radius:999px; border:1px solid; background:rgba(255,255,255,.06); }
+.sponsor-site{ font-size:.68rem; opacity:.75; text-decoration:none; transition:opacity .2s; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sponsor-site:hover{ opacity:1; }
+
+.sponsor-platinum{ --sp-w:340px; border-color:rgba(226,232,240,.5);
+  box-shadow:0 22px 46px -26px rgba(226,232,240,.55), inset 0 1px 0 rgba(255,255,255,.35); }
+.sponsor-platinum::before{ background:
+  radial-gradient(120% 90% at 15% 0%, rgba(255,255,255,.26), transparent 55%),
+  linear-gradient(155deg, rgba(226,232,240,.30) 0%, rgba(148,163,184,.18) 42%, rgba(15,23,42,.55) 100%); }
+.sponsor-platinum:hover{ box-shadow:0 26px 60px -24px rgba(226,232,240,.7); }
+.sponsor-platinum .sponsor-logo{ flex-basis:104px; width:104px; height:72px; }
+.sponsor-platinum .sponsor-name{ font-size:1rem; }
+
+.sponsor-gold{ --sp-w:310px; border-color:rgba(246,196,83,.45);
+  box-shadow:0 20px 40px -26px rgba(246,196,83,.55), inset 0 1px 0 rgba(255,255,255,.22); }
+.sponsor-gold::before{ background:
+  radial-gradient(120% 90% at 15% 0%, rgba(251,191,36,.30), transparent 55%),
+  linear-gradient(155deg, rgba(251,191,36,.26) 0%, rgba(180,83,9,.20) 45%, rgba(15,23,42,.58) 100%); }
+.sponsor-gold:hover{ box-shadow:0 24px 54px -24px rgba(246,196,83,.75); }
+.sponsor-gold .sponsor-logo{ flex-basis:96px; width:96px; height:68px; }
+
+.sponsor-silver{ --sp-w:285px; border-color:rgba(203,213,225,.35);
+  box-shadow:0 18px 36px -26px rgba(203,213,225,.5), inset 0 1px 0 rgba(255,255,255,.16); }
+.sponsor-silver::before{ background:
+  radial-gradient(120% 90% at 15% 0%, rgba(226,232,240,.22), transparent 55%),
+  linear-gradient(155deg, rgba(203,213,225,.22) 0%, rgba(100,116,139,.18) 48%, rgba(15,23,42,.58) 100%); }
+.sponsor-silver:hover{ box-shadow:0 22px 46px -24px rgba(203,213,225,.6); }
+.sponsor-silver .sponsor-logo{ flex-basis:84px; width:84px; height:62px; }
+
+.sponsor-bronze{ --sp-w:265px; border-color:rgba(208,138,82,.4);
+  box-shadow:0 16px 34px -26px rgba(208,138,82,.55), inset 0 1px 0 rgba(255,255,255,.12); }
+.sponsor-bronze::before{ background:
+  radial-gradient(120% 90% at 15% 0%, rgba(217,119,6,.26), transparent 55%),
+  linear-gradient(155deg, rgba(180,83,9,.26) 0%, rgba(120,53,15,.22) 48%, rgba(15,23,42,.6) 100%); }
+.sponsor-bronze:hover{ box-shadow:0 20px 44px -24px rgba(208,138,82,.65); }
+.sponsor-bronze .sponsor-logo{ flex-basis:78px; width:78px; height:58px; }
+
+html[data-theme="light"] .sponsor-card{ background:#fff; }
+html[data-theme="light"] .sponsor-platinum::before{ background:radial-gradient(120% 90% at 15% 0%, #ffffff, transparent 60%), linear-gradient(155deg,#f1f5f9,#e2e8f0 55%,#cbd5e1); }
+html[data-theme="light"] .sponsor-gold::before{ background:radial-gradient(120% 90% at 15% 0%, #fffdf5, transparent 60%), linear-gradient(155deg,#fff7e0,#ffe9b8 55%,#fcd34d); }
+html[data-theme="light"] .sponsor-silver::before{ background:radial-gradient(120% 90% at 15% 0%, #ffffff, transparent 60%), linear-gradient(155deg,#f8fafc,#e9eef5 55%,#cbd5e1); }
+html[data-theme="light"] .sponsor-bronze::before{ background:radial-gradient(120% 90% at 15% 0%, #fffaf5, transparent 60%), linear-gradient(155deg,#fdf0e4,#f6d9bd 55%,#e8b483); }
+html[data-theme="light"] .sponsor-name{ color:#0f172a; }
+html[data-theme="light"] .sponsor-type{ background:rgba(255,255,255,.75); }
+html[data-theme="light"] .sponsor-site{ color:#0f172a; }
+
+@media (max-width:640px){
+  .sponsor-card{ width:100%; max-width:340px; }
+  .sponsor-row{ gap:.85rem; }
+}
+`;
 
 // ─── Event Navigation Bar ──────────────────────────────────────────────────────
 function EventNavBar({ eventId, primaryColor, archiveLabel, showArchive }: { eventId: number; primaryColor: string; archiveLabel?: string; showArchive?: boolean }) {
@@ -455,7 +544,7 @@ function RegistrationForm({ event, onClose, cfg, initialTab }: { event: Event; o
   );
 }
 
-export default function EventLandingClient() {
+export default function EventLandingClient({ slug }: { slug?: string } = {}) {
   const [event, setEvent] = useState<Event | null>(null);
   const [speakers, setSpeakers] = useState<Speaker[]>([]);
   const [agenda, setAgenda] = useState<AgendaDay[]>([]);
@@ -545,6 +634,20 @@ export default function EventLandingClient() {
       logo_position: ['navbar', 'footer', 'both'].includes(raw.logo_position) ? raw.logo_position : fallback.logo_position,
     };
   };
+  // تطبيق ألوان الثيم المحفوظة من لوحة الأدمن (site_config.theme_colors)
+  useEffect(() => {
+    const tc: any = (siteCfg as any)?.theme_colors || {};
+    const root = document.documentElement;
+    const map: Record<string, string> = {
+      primary: '--primary', primary_dark: '--primary-dark', accent: '--accent',
+      bg_dark: '--bg-dark', bg_card: '--bg-card', text: '--text',
+      text_muted: '--text-muted', heading: '--heading',
+    };
+    Object.entries(map).forEach(([key, cssVar]) => {
+      const value = tc[key];
+      if (value) root.style.setProperty(cssVar, String(value));
+    });
+  }, [siteCfg]);
   const [activeDay, setActiveDay] = useState(0);
   const [showRegModal, setShowRegModal] = useState(false);
   const [regInitialTab, setRegInitialTab] = useState<string | undefined>(undefined);
@@ -556,11 +659,50 @@ export default function EventLandingClient() {
   const [activeGalleryIndex, setActiveGalleryIndex] = useState(0);
 
   useEffect(() => {
+    // Reset state when slug changes to avoid showing stale data
+    setEvent(null);
+    setSpeakers([]);
+    setAgenda([]);
+    setStats(null);
+    setSponsors([]);
+    setFaqs([]);
+    setVenueGallery([]);
+    setLoading(true);
+
     (async () => {
       try {
-        const eventRes = await fetchEvent(API_EVENT_SLUG);
-        const ev: Event = eventRes.data;
+        // Get slug from prop OR directly from URL (robust for static export)
+        let effectiveSlug = slug && slug.trim() ? slug.trim() : null;
+        if (!effectiveSlug && typeof window !== 'undefined') {
+          // Derive from pathname: /s3-summit-2026/ → s3-summit-2026
+          const path = window.location.pathname.replace(/^\/+|\/+$/g, '');
+          effectiveSlug = path || null;
+        }
+        if (!effectiveSlug) {
+          setLoading(false);
+          return;
+        }
+
+        // Fetch event data — simple GET, no Content-Type header needed
+        const API_URL = process.env.NEXT_PUBLIC_API_URL || 'https://majarra-api.info1703.workers.dev';
+        const evResponse = await fetch(`${API_URL}/api/events/${effectiveSlug}`);
+        if (!evResponse.ok) {
+          console.error('Event fetch failed:', evResponse.status, evResponse.statusText);
+          setLoading(false);
+          return;
+        }
+        const evJson = await evResponse.json();
+
+        if (!evJson?.success || !evJson?.data) {
+          console.error('Event not found or invalid response:', evJson);
+          // Event not found — show error state
+          setLoading(false);
+          return;
+        }
+
+        const ev: Event = evJson.data;
         setEvent(ev);
+
         // Parse form_config
         if (ev.form_config) {
           try { setCfg(JSON.parse(ev.form_config)); } catch {}
@@ -571,26 +713,39 @@ export default function EventLandingClient() {
         }
         // Update browser title dynamically
         document.title = `${ev.name_ar || ev.name} – ${ev.tagline_ar || ev.tagline || ''}`;
-        const [spRes, agRes, stRes, spnRes, fqRes, venueRes, artRes] = await Promise.all([
-          fetchSpeakers(ev.id), fetchAgenda(ev.id), fetchStats(ev.id), fetchSponsors(ev.id), fetchFaqs(ev.id), fetchVenueGallery(ev.id),
-          fetchArticles(ev.id, 'limit=1&status=published')
+
+        // Fetch all sub-resources in parallel — don't let any single failure block the rest
+        const [spRes, agRes, stRes, spnRes, fqRes, venueRes, artRes] = await Promise.allSettled([
+          fetch(`${API_URL}/api/events/${ev.id}/speakers`).then(r => r.json()),
+          fetch(`${API_URL}/api/events/${ev.id}/agenda`).then(r => r.json()),
+          fetch(`${API_URL}/api/events/${ev.id}/stats`).then(r => r.json()),
+          fetch(`${API_URL}/api/events/${ev.id}/sponsors`).then(r => r.json()),
+          fetch(`${API_URL}/api/events/${ev.id}/faqs`).then(r => r.json()),
+          fetch(`${API_URL}/api/events/${ev.id}/venue`).then(r => r.json()),
+          fetch(`${API_URL}/api/events/${ev.id}/articles?limit=1&status=published`).then(r => r.json()),
         ]);
-        setSpeakers(spRes.data || []);
-        setAgenda(agRes.data || []);
-        setStats(stRes.data || null);
-        setSponsors(spnRes.data || []);
-        setFaqs(fqRes.data || []);
-        setVenueGallery(venueRes.data || []);
-        setHasArticles((artRes.data || []).length > 0);
-        // Load footer pages and terms (non-blocking)
-        fetchPages(ev.id, 'footer').then(r => setFooterPages(r.data || [])).catch(() => {});
-        fetchTerms(ev.id).then(r => setTermsData(r.data || null)).catch(() => {});
-      } catch { /* use default demo data */ }
+
+        const val = (r: PromiseSettledResult<any>) => r.status === 'fulfilled' ? r.value : null;
+        setSpeakers(val(spRes)?.data || []);
+        setAgenda(val(agRes)?.data || []);
+        setStats(val(stRes)?.data || null);
+        setSponsors(val(spnRes)?.data || []);
+        setFaqs(val(fqRes)?.data || []);
+        setVenueGallery(val(venueRes)?.data || []);
+        setHasArticles((val(artRes)?.data || []).length > 0);
+
+        // Non-critical data — non-blocking
+        fetch(`${API_URL}/api/events/${ev.id}/pages?location=footer`)
+          .then(r => r.json()).then(d => setFooterPages(d?.data || [])).catch(() => {});
+        fetch(`${API_URL}/api/events/${ev.id}/terms`)
+          .then(r => r.json()).then(d => setTermsData(d?.data || null)).catch(() => {});
+
+      } catch (err) {
+        console.error('Event page fetch error:', err);
+      }
       setLoading(false);
     })();
-  }, []);
-
-  // Show blog in navbar only if there are articles
+  }, [slug]); // re-fetch whenever slug changes
   const [hasArticles, setHasArticles] = useState(false);
 
   const navLinks = [
@@ -629,6 +784,22 @@ export default function EventLandingClient() {
       <div className="text-center">
         <div className="w-12 h-12 border-2 border-t-transparent rounded-full mx-auto mb-4 animate-spin" style={{ borderColor: primaryColor, borderTopColor: 'transparent' }} />
         <p className="text-[var(--text-muted)]">جار التحميل...</p>
+      </div>
+    </div>
+  );
+
+  // If event failed to load, show error with retry button
+  if (!event) return (
+    <div style={{ minHeight: '100vh', background: '#0d0b1a', display: 'flex', alignItems: 'center', justifyContent: 'center', direction: 'rtl', fontFamily: 'system-ui, sans-serif' }}>
+      <div style={{ textAlign: 'center', padding: '2rem' }}>
+        <div style={{ fontSize: '3rem', marginBottom: '1rem' }}>⚠️</div>
+        <h2 style={{ color: 'white', fontSize: '1.25rem', marginBottom: '0.5rem' }}>تعذّر تحميل بيانات الفعالية</h2>
+        <p style={{ color: '#94a3b8', marginBottom: '1.5rem', fontSize: '0.9rem' }}>تحقق من اتصالك بالإنترنت أو حاول مجدداً</p>
+        <button
+          onClick={() => window.location.reload()}
+          style={{ background: '#6C63FF', color: 'white', border: 'none', borderRadius: '0.5rem', padding: '0.65rem 1.5rem', cursor: 'pointer', fontSize: '0.95rem', fontWeight: 600, marginLeft: '0.75rem' }}
+        >↻ إعادة المحاولة</button>
+        <a href="/" style={{ color: '#94a3b8', fontSize: '0.9rem', display: 'block', marginTop: '1rem' }}>← العودة للرئيسية</a>
       </div>
     </div>
   );
@@ -976,48 +1147,34 @@ export default function EventLandingClient() {
       {/* ── Sponsors ──────────────────────────────────────────────────────────── */}
       {sponsors.length > 0 && (
         <section id="sponsors" className="py-16 px-6" style={{ background: 'rgba(108,99,255,0.03)' }}>
+          <style>{SPONSOR_CSS}</style>
           <div className="max-w-5xl mx-auto text-center">
             <div className="section-badge">الشركاء والرعاة</div>
             <h2 className="section-title mb-10">شركاء القمة</h2>
-            <div className="flex flex-wrap gap-6 justify-center items-stretch">
-              {sponsors.map(sp => {
-                const tierColors: Record<string, string> = {
-                  platinum: '#e5e7eb', gold: '#fcd34d', silver: '#94a3b8',
-                  bronze: '#b45309', media: '#0ea5e9',
-                };
-                const tierAr: Record<string, string> = {
-                  platinum: 'بلاتيني', gold: 'ذهبي', silver: 'فضي',
-                  bronze: 'برونزي', media: 'إعلامي',
-                };
-                const tierColor = tierColors[sp.tier] || '#94a3b8';
+            <div className="sponsor-row">
+              {[...sponsors].sort((a: any, b: any) => sponsorTierRank(a.tier) - sponsorTierRank(b.tier)).map((sp: any) => {
+                const tierKey = sponsorTierKey(sp.tier);
+                const typeColor = sp.sponsor_type_color || '#94a3b8';
                 return (
-                  <div key={sp.id} className="card flex flex-col items-center gap-3 px-6 py-5"
-                    style={{ minWidth: 160, maxWidth: 200, flex: '0 0 auto', transition: 'transform 0.2s, border-color 0.2s' }}
-                    onMouseEnter={e => { (e.currentTarget as HTMLElement).style.transform = 'translateY(-3px)'; (e.currentTarget as HTMLElement).style.borderColor = `${tierColor}50`; }}
-                    onMouseLeave={e => { (e.currentTarget as HTMLElement).style.transform = ''; (e.currentTarget as HTMLElement).style.borderColor = ''; }}>
-                    {/* Logo */}
-                    {sp.logo_url ? (
-                      <img src={sp.logo_url} alt={sp.name} style={{ height: 52, maxWidth: 140, objectFit: 'contain' }} />
-                    ) : (
-                      <div style={{ width: 52, height: 52, borderRadius: '50%', background: `${tierColor}20`, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.4rem' }}>🏅</div>
-                    )}
-                    {/* Name */}
-                    <span className="text-white font-bold text-sm text-center">{sp.name}</span>
-                    {/* Tier badge */}
-                    {sp.tier && (
-                      <span style={{ fontSize: '0.68rem', padding: '0.15rem 0.6rem', borderRadius: 20, background: `${tierColor}18`, color: tierColor, border: `1px solid ${tierColor}35`, fontWeight: 700 }}>
-                        {tierAr[sp.tier] || sp.tier}
-                      </span>
-                    )}
-                    {/* Website */}
-                    {sp.website && (
-                      <a href={sp.website} target="_blank" rel="noopener noreferrer"
-                        style={{ fontSize: '0.7rem', color: primaryColor, textDecoration: 'none', opacity: 0.8 }}
-                        onMouseEnter={e => (e.currentTarget.style.opacity = '1')}
-                        onMouseLeave={e => (e.currentTarget.style.opacity = '0.8')}>
-                        {sp.website.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
-                      </a>
-                    )}
+                  <div key={sp.id} className={`sponsor-card sponsor-${tierKey}`}>
+                    <div className="sponsor-logo">
+                      {sp.logo_url
+                        ? <img src={sp.logo_url} alt={sp.name} />
+                        : <span className="sponsor-logo-fallback">🏅</span>}
+                    </div>
+                    <div className="sponsor-info">
+                      <span className="sponsor-name">{sp.name}</span>
+                      {sp.sponsor_type && (
+                        <span className="sponsor-type" style={{ color: typeColor, borderColor: `${typeColor}55` }}>
+                          {sp.sponsor_type_icon || '🏷️'} {sp.sponsor_type}
+                        </span>
+                      )}
+                      {sp.website && (
+                        <a href={sp.website} target="_blank" rel="noopener noreferrer" className="sponsor-site" style={{ color: primaryColor }}>
+                          {sp.website.replace(/^https?:\/\/(www\.)?/, '').split('/')[0]}
+                        </a>
+                      )}
+                    </div>
                   </div>
                 );
               })}

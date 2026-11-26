@@ -1,0 +1,4 @@
+# Cloudflare Pages redirects
+# روابط الاستمارات المستقلة تُعالَج عبر Pages Functions:
+#   functions/f/[slug].js
+#   functions/[event]/[form].js

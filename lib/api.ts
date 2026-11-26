@@ -3,7 +3,7 @@ const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://majarra-api.info170
 
 // Simple in-memory cache
 const cache = new Map<string, { data: any; time: number }>();
-const CACHE_TTL = 60000; // 60 seconds
+const CACHE_TTL = 10000; // 10 seconds — short enough for fresh data
 
 if (typeof window !== 'undefined' && !process.env.NEXT_PUBLIC_API_URL) {
   console.warn('⚠️ NEXT_PUBLIC_API_URL not set, using default API endpoint');
@@ -74,11 +74,12 @@ export function getAuthHeaders(token: string) {
 }
 
 // ── Public helpers ─────────────────────────────────────────────────────────────
-export const fetchEvent     = (slug: string) => apiFetch<any>(`/api/events/${slug}`);
+export const fetchEvent     = (slug: string, bypassCache = false) => apiFetch<any>(`/api/events/${slug}`, undefined, bypassCache);
 export const fetchSpeakers  = (eventId: number) => apiFetch<any>(`/api/events/${eventId}/speakers`);
 export const fetchAgenda    = (eventId: number) => apiFetch<any>(`/api/events/${eventId}/agenda`);
 export const fetchStats     = (eventId: number) => apiFetch<any>(`/api/events/${eventId}/stats`);
 export const fetchSponsors  = (eventId: number) => apiFetch<any>(`/api/events/${eventId}/sponsors`);
+export const fetchSponsorTypes = (eventId: number) => apiFetch<any>(`/api/events/${eventId}/sponsors/types`);
 export const fetchFaqs      = (eventId: number) => apiFetch<any>(`/api/events/${eventId}/faqs`);
 
 export const submitRegistration = (eventId: number, body: any) =>
@@ -133,6 +134,16 @@ export const updateSponsor = (eventId: number, id: number, body: any, token: str
 
 export const deleteSponsor = (eventId: number, id: number, token: string) =>
   apiFetch<any>(`/api/events/${eventId}/sponsors/${id}`, { method: 'DELETE', headers: getAuthHeaders(token) });
+
+// ── Admin – Sponsor Types (أنواع الرعاية) ──────────────────────────────────────
+export const createSponsorType = (eventId: number, body: any, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/sponsors/types`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+
+export const updateSponsorType = (eventId: number, id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/sponsors/types/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+
+export const deleteSponsorType = (eventId: number, id: number, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/sponsors/types/${id}`, { method: 'DELETE', headers: getAuthHeaders(token) });
 
 // ── Admin – FAQs ───────────────────────────────────────────────────────────────
 export const createFaq = (eventId: number, body: any, token: string) =>
@@ -445,3 +456,177 @@ export const updateCountry = (eventId: number, id: number, body: any, token: str
 
 export const deleteCountry = (eventId: number, id: number, token: string) =>
   apiFetch<any>(`/api/events/${eventId}/countries/${id}`, { method: 'DELETE', headers: getAuthHeaders(token) });
+
+// ── CRM System ─────────────────────────────────────────────────────────────────────────
+// Contacts
+export const fetchCRMContacts = (token: string, params?: { page?: number; search?: string; limit?: number }) => {
+  const p = new URLSearchParams();
+  if (params?.page) p.set('page', String(params.page));
+  if (params?.search) p.set('search', params.search);
+  if (params?.limit) p.set('limit', String(params.limit));
+  return apiFetch<any>(`/api/crm/contacts?${p}`, { headers: getAuthHeaders(token) });
+};
+export const fetchCRMContact = (id: number, token: string) =>
+  apiFetch<any>(`/api/crm/contacts/${id}`, { headers: getAuthHeaders(token) });
+export const createCRMContact = (body: any, token: string) =>
+  apiFetch<any>(`/api/crm/contacts`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const updateCRMContact = (id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/crm/contacts/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+
+// Organizations
+export const fetchCRMOrganizations = (token: string, params?: { type?: string; search?: string }) => {
+  const p = new URLSearchParams();
+  if (params?.type) p.set('type', params.type);
+  if (params?.search) p.set('search', params.search);
+  return apiFetch<any>(`/api/crm/organizations?${p}`, { headers: getAuthHeaders(token) });
+};
+export const createCRMOrganization = (body: any, token: string) =>
+  apiFetch<any>(`/api/crm/organizations`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const updateCRMOrganization = (id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/crm/organizations/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+
+// CRM Registrations
+export const fetchCRMRegistrations = (token: string, params?: { event_id?: number; status?: string; type?: string; search?: string; page?: number }) => {
+  const p = new URLSearchParams();
+  if (params?.event_id) p.set('event_id', String(params.event_id));
+  if (params?.status) p.set('status', params.status);
+  if (params?.type) p.set('type', params.type);
+  if (params?.search) p.set('search', params.search);
+  if (params?.page) p.set('page', String(params.page));
+  return apiFetch<any>(`/api/crm/registrations?${p}`, { headers: getAuthHeaders(token) });
+};
+export const fetchCRMRegistrationStats = (eventId: number, token: string) =>
+  apiFetch<any>(`/api/crm/registrations/stats/${eventId}`, { headers: getAuthHeaders(token) });
+export const updateCRMRegistration = (id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/crm/registrations/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+
+// Public registration submission (CRM-aware)
+export const submitCRMRegistration = (body: any) =>
+  apiFetch<any>(`/api/crm/contacts/register`, { method: 'POST', body: JSON.stringify(body) });
+
+// Interactions
+export const fetchCRMInteractions = (token: string, params?: { contact_id?: number; org_id?: number; event_id?: number }) => {
+  const p = new URLSearchParams();
+  if (params?.contact_id) p.set('contact_id', String(params.contact_id));
+  if (params?.org_id) p.set('org_id', String(params.org_id));
+  if (params?.event_id) p.set('event_id', String(params.event_id));
+  return apiFetch<any>(`/api/crm/interactions?${p}`, { headers: getAuthHeaders(token) });
+};
+export const createCRMInteraction = (body: any, token: string) =>
+  apiFetch<any>(`/api/crm/interactions`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+
+// Tasks
+export const fetchCRMTasks = (token: string, params?: { event_id?: number; assigned_to?: string; status?: string; escalated?: boolean }) => {
+  const p = new URLSearchParams();
+  if (params?.event_id) p.set('event_id', String(params.event_id));
+  if (params?.assigned_to) p.set('assigned_to', params.assigned_to);
+  if (params?.status) p.set('status', params.status);
+  if (params?.escalated) p.set('escalated', 'true');
+  return apiFetch<any>(`/api/crm/tasks?${p}`, { headers: getAuthHeaders(token) });
+};
+export const createCRMTask = (body: any, token: string) =>
+  apiFetch<any>(`/api/crm/tasks`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const updateCRMTask = (id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/crm/tasks/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const deleteCRMTask = (id: number, token: string) =>
+  apiFetch<any>(`/api/crm/tasks/${id}`, { method: 'DELETE', headers: getAuthHeaders(token) });
+
+// CRM Payments
+export const fetchCRMPayments = (token: string, params?: { event_id?: number; match_status?: string }) => {
+  const p = new URLSearchParams();
+  if (params?.event_id) p.set('event_id', String(params.event_id));
+  if (params?.match_status) p.set('match_status', params.match_status);
+  return apiFetch<any>(`/api/crm/payments?${p}`, { headers: getAuthHeaders(token) });
+};
+export const createCRMPayment = (body: any, token: string) =>
+  apiFetch<any>(`/api/crm/payments`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const updateCRMPayment = (id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/crm/payments/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const fetchCRMPaymentCandidates = (paymentId: number, token: string) =>
+  apiFetch<any>(`/api/crm/payments/candidates/${paymentId}`, { headers: getAuthHeaders(token) });
+
+// Sponsorships
+export const fetchCRMSponsorships = (token: string, params?: { event_id?: number; status?: string }) => {
+  const p = new URLSearchParams();
+  if (params?.event_id) p.set('event_id', String(params.event_id));
+  if (params?.status) p.set('status', params.status);
+  return apiFetch<any>(`/api/crm/sponsorships?${p}`, { headers: getAuthHeaders(token) });
+};
+export const createCRMSponsorship = (body: any, token: string) =>
+  apiFetch<any>(`/api/crm/sponsorships`, { method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const updateCRMSponsorship = (id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/crm/sponsorships/${id}`, { method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token) });
+export const deleteCRMSponsorship = (id: number, token: string) =>
+  apiFetch<any>(`/api/crm/sponsorships/${id}`, { method: 'DELETE', headers: getAuthHeaders(token) });
+
+// CRM Tickets (magic link assignment)
+export const fetchCRMTickets = (adminToken: string, params?: { event_id?: number; status?: string }) => {
+  const p = new URLSearchParams();
+  if (params?.event_id) p.set('event_id', String(params.event_id));
+  if (params?.status) p.set('status', params.status);
+  return apiFetch<any>(`/api/crm/tickets?${p}`, { headers: getAuthHeaders(adminToken) });
+};
+export const fetchTicketByToken = (assignToken: string) =>
+  apiFetch<any>(`/api/crm/tickets/assign/${assignToken}`);
+export const assignTicketByToken = (assignToken: string, body: any) =>
+  apiFetch<any>(`/api/crm/tickets/assign/${assignToken}`, { method: 'POST', body: JSON.stringify(body) });
+export const scanTicketQR = (ticketCode: string, scannedBy: string, adminToken: string) =>
+  apiFetch<any>(`/api/crm/tickets/scan`, {
+    method: 'POST',
+    body: JSON.stringify({ ticket_code: ticketCode, scanned_by: scannedBy }),
+    headers: getAuthHeaders(adminToken),
+  });
+
+// ── Admin – Independent Forms ──────────────────────────────────────────────
+export const fetchFormsAdmin = (eventId: number, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms`, { headers: getAuthHeaders(token) });
+
+export const createForm = (eventId: number, body: any, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms`, {
+    method: 'POST', body: JSON.stringify(body), headers: getAuthHeaders(token)
+  });
+
+export const updateForm = (eventId: number, id: number, body: any, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms/${id}`, {
+    method: 'PUT', body: JSON.stringify(body), headers: getAuthHeaders(token)
+  });
+
+export const deleteForm = (eventId: number, id: number, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms/${id}`, {
+    method: 'DELETE', headers: getAuthHeaders(token)
+  });
+
+export const duplicateForm = (eventId: number, id: number, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms/${id}/duplicate`, {
+    method: 'POST', headers: getAuthHeaders(token)
+  });
+
+export const fetchFormSubmissions = (eventId: number, id: number, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms/${id}/submissions`, { headers: getAuthHeaders(token) });
+
+export const deleteFormSubmission = (eventId: number, id: number, sid: number, token: string) =>
+  apiFetch<any>(`/api/events/${eventId}/forms/${id}/submissions/${sid}`, {
+    method: 'DELETE', headers: getAuthHeaders(token)
+  });
+
+// ── Public – Independent Forms ─────────────────────────────────────────────
+export const fetchPublicForm = (slug: string) =>
+  apiFetch<any>(`/api/forms/${encodeURIComponent(slug)}`);
+
+export const submitPublicForm = (slug: string, body: any) =>
+  apiFetch<any>(`/api/forms/${encodeURIComponent(slug)}/submit`, {
+    method: 'POST', body: JSON.stringify(body)
+  });
+
+// رفع شعار/صورة ضمن استمارة عامة (بدون مصادقة)
+export async function uploadFormFile(slug: string, file: File): Promise<string> {
+  const fd = new FormData();
+  fd.append('file', file);
+  const res = await fetch(`${API_BASE}/api/forms/${encodeURIComponent(slug)}/upload`, {
+    method: 'POST',
+    body: fd,
+  });
+  const data = await res.json().catch(() => null);
+  if (!data?.success) throw new Error(data?.error || 'فشل رفع الملف');
+  return data.url as string;
+}
