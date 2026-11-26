@@ -16,22 +16,29 @@ export const DEFAULT_STUDIO_BASE = ENV_BASE && !isLocalUrl(ENV_BASE) ? ENV_BASE 
 
 export function getStudioBase(): string {
   if (typeof window !== 'undefined') {
+    const host = window.location.hostname;
+    const onLocalhost = host === 'localhost' || host === '127.0.0.1';
+
+    let saved = '';
     try {
-      const saved = window.localStorage.getItem('form_studio_api_base');
-      if (saved) return saved.replace(/\/+$/, '');
+      saved = (window.localStorage.getItem('form_studio_api_base') || '').trim().replace(/\/+$/, '');
     } catch {
       /* التخزين غير متاح */
     }
 
-    const host = window.location.hostname;
-    const onLocalhost = host === 'localhost' || host === '127.0.0.1';
-
-    if (onLocalhost) {
-      // محلياً: نستخدم env إن وُجد، وإلا السيرفر المحلي
-      return ENV_BASE || LOCAL_BASE;
+    // تنظيف أي عنوان قديم/خاطئ محفوظ في المتصفح (مثل event-api أو localhost على الإنتاج)
+    const savedIsStale =
+      !!saved && (
+        /event-api\.info1703\.workers\.dev/i.test(saved) ||
+        (!onLocalhost && isLocalUrl(saved))
+      );
+    if (savedIsStale) {
+      try { window.localStorage.removeItem('form_studio_api_base'); } catch { /* تجاهل */ }
+      saved = '';
     }
 
-    // الإنتاج: لا نستخدم localhost أبداً؛ Worker الحقيقي أو env مخصص
+    if (saved) return saved;
+    if (onLocalhost) return ENV_BASE || LOCAL_BASE;
     if (ENV_BASE && !isLocalUrl(ENV_BASE)) return ENV_BASE;
     return WORKER_BASE;
   }
@@ -83,16 +90,12 @@ export function clearStudioAuth() {
 }
 
 /**
- * على نطاق الإنتاج نمرّر الطلبات عبر /api-proxy لتجاوز حجب/SSL،
- * تماماً كما يفعل lib/api.ts لبقية لوحة الإدارة.
+ * نبني الرابط مباشرة إلى الـ API (CORS مفعّل على الـ Worker).
+ * لا نستخدم /api-proxy لأن المشروع لا يحتوي Pages Function لهذا المسار،
+ * وكان ذلك سبب خطأ «رد غير صالح من السيرفر (404)» في استوديو الاستمارات.
  */
 function buildUrl(base: string, path: string): string {
-  if (typeof window !== 'undefined' && base === WORKER_BASE) {
-    const host = window.location.hostname;
-    const useProxy = host !== 'localhost' && host !== '127.0.0.1' && !host.endsWith('.pages.dev');
-    if (useProxy) return `/api-proxy${path}`;
-  }
-  return `${base}${path}`;
+  return `${String(base || '').replace(/\/+$/, '')}${path}`;
 }
 
 export class StudioApiError extends Error {

@@ -3,7 +3,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { adminLogin } from '../../lib/api';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://event-api.info1703.workers.dev';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://majarra-api.info1703.workers.dev';
 const GOOGLE_CLIENT_ID = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID || '974559978030-n1mofmr4g1ffgf5l4jt8332ivsq78qkl.apps.googleusercontent.com';
 
 function saveToken(t: string) { if (typeof window !== 'undefined') localStorage.setItem('admin_token', t); }

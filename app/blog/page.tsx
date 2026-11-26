@@ -5,7 +5,7 @@ import { useSearchParams } from 'next/navigation';
 import { Suspense } from 'react';
 import PixelInjector from '../components/PixelInjector';
 
-const API_BASE = 'https://event-api.info1703.workers.dev';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://majarra-api.info1703.workers.dev';
 const EVENT_ID = 1;
 
 const CATEGORY_LABELS: Record<string, string> = {
